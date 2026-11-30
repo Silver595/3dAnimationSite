@@ -31,10 +31,10 @@ const textField = "input:not(:disabled), textarea:not(:disabled)";
 const App = () => {
   const reduced = useReducedMotion();
   const [audioEnabled, setAudioEnabled] = useState(false);
+  const [trackPlaying, setTrackPlaying] = useState(false);
   const [choice, setChoice] = useState(null);
   const colorful = choice === "colorful";
   const heroMediaRef = useRef(null);
-  const soundtrackPositions = useRef({});
   const heroSectionRef = useRef(null);
   const effectsRef = useRef(null);
   const mainRef = useRef(null);
@@ -65,6 +65,7 @@ const App = () => {
 
   const updateAudio = (enabled) => {
     setAudio(enabled);
+    if (enabled) effectsRef.current?.enable();
     syncPlayback();
   };
 
@@ -153,40 +154,21 @@ const App = () => {
 
   function syncPlayback() {
     const section = heroSectionRef.current;
-    const media = heroMediaRef.current;
-    if (!section || !media) return;
+    if (!section) return;
 
     const { top, bottom } = section.getBoundingClientRect();
     const inHero = bottom > 0 && top < window.innerHeight;
     const foreground = document.visibilityState === "visible";
     const audible = audioEnabledRef.current && foreground;
-    if (media.tagName === "VIDEO") {
+    effectsRef.current?.playTrack(audible ? (inHero ? "hero" : "loop") : null);
+
+    const media = heroMediaRef.current;
+    if (media) {
       if (inHero && foreground) {
         if (media.paused) media.play().catch(() => {});
       } else {
         media.pause();
       }
-      return;
-    }
-
-    media.muted = !audible;
-    if (!audible) {
-      media.pause();
-      return;
-    }
-
-    // Reuse the audio element started by the theme button's user gesture.
-    const source = inHero ? "/audio/madebykhua.m4a" : "/audio/loop.mp3";
-    const previous = media.getAttribute("src");
-    media.volume = inHero ? 0.32 : 0.3;
-    if (source !== previous) {
-      if (previous) soundtrackPositions.current[previous] = media.currentTime;
-      media.pause();
-      media.src = source;
-      media.currentTime = soundtrackPositions.current[source] ?? 0;
-      media.play().catch(() => {});
-    } else if (media.paused) {
-      media.play().catch(() => {});
     }
   }
 
@@ -232,7 +214,7 @@ const App = () => {
       )}
 
       {!loading && !choice && <SoundChoice onChoose={chooseExperience} />}
-      {colorful && <SoundEffects ref={effectsRef} />}
+      {colorful && <SoundEffects ref={effectsRef} onTrackPlaying={setTrackPlaying} />}
 
       <main
         ref={mainRef}
@@ -247,6 +229,7 @@ const App = () => {
         <Navbar
           colorful={colorful}
           audioEnabled={audioEnabled}
+          trackPlaying={audioEnabled && trackPlaying}
           onToggleAudio={() => updateAudio(!audioEnabledRef.current)}
         />
         <Hero

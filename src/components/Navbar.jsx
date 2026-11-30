@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 
 const navItems = ["Projects", "Skills", "About", "Contact"];
 
-const NavBar = ({ colorful, audioEnabled, onToggleAudio }) => {
+const NavBar = ({ colorful, audioEnabled, trackPlaying, onToggleAudio }) => {
 
   const navContainerRef = useRef(null);
 
@@ -72,7 +72,7 @@ const NavBar = ({ colorful, audioEnabled, onToggleAudio }) => {
               {[1, 2, 3, 4].map((bar) => (
                 <span
                   key={bar}
-                  className={audioEnabled ? "indicator-line active" : "indicator-line"}
+                  className={trackPlaying ? "indicator-line active" : "indicator-line"}
                   style={{ animationDelay: `${bar * 0.1}s` }}
                 />
               ))}

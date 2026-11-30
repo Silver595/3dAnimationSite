@@ -97,14 +97,6 @@ const Hero = ({ isReady, choice, sectionRef, mediaRef }) => {
           />
         )}
 
-        {colorful && (
-          <audio
-            ref={mediaRef}
-            preload="none"
-            loop
-          />
-        )}
-
         {!colorful && (
           <div
             aria-hidden="true"
