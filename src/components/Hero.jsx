@@ -12,7 +12,7 @@ const Hero = ({ isReady, choice, sectionRef, mediaRef }) => {
   const moving = choice === "colorless" && !reduced;
 
   const poster = colorful
-    ? "/img/background2.webp"
+    ? "/img/background4.webp"
     : "/img/hero-still.webp";
 
   useGSAP(
