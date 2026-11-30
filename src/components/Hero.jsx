@@ -100,7 +100,6 @@ const Hero = ({ isReady, choice, sectionRef, mediaRef }) => {
         {colorful && (
           <audio
             ref={mediaRef}
-            src="/audio/madebykhua.m4a"
             preload="none"
             loop
           />

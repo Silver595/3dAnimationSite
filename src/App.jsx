@@ -33,8 +33,8 @@ const App = () => {
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [choice, setChoice] = useState(null);
   const colorful = choice === "colorful";
-  const audioRef = useRef(null);
   const heroMediaRef = useRef(null);
+  const soundtrackPositions = useRef({});
   const heroSectionRef = useRef(null);
   const effectsRef = useRef(null);
   const mainRef = useRef(null);
@@ -153,45 +153,70 @@ const App = () => {
 
   function syncPlayback() {
     const section = heroSectionRef.current;
-    if (!section) return;
-
     const media = heroMediaRef.current;
-    const music = audioRef.current;
+    if (!section || !media) return;
+
     const { top, bottom } = section.getBoundingClientRect();
     const inHero = bottom > 0 && top < window.innerHeight;
     const foreground = document.visibilityState === "visible";
     const audible = audioEnabledRef.current && foreground;
-    const playHero = inHero && foreground && (media?.tagName === "VIDEO" || audible);
-    const playLoop = !inHero && audible;
-
-    // Stop the outgoing track before starting the other one.
-    if (!playLoop) music?.pause();
-    if (media) {
-      media.volume = 0.32;
-      media.muted = !inHero || !audible;
-      if (!playHero) media.pause();
-      else if (media.paused) media.play().catch(() => {});
+    if (media.tagName === "VIDEO") {
+      if (inHero && foreground) {
+        if (media.paused) media.play().catch(() => {});
+      } else {
+        media.pause();
+      }
+      return;
     }
-    if (playLoop && music?.paused) {
-      music.volume = 0.3;
-      music.play().catch(() => {});
+
+    media.muted = !audible;
+    if (!audible) {
+      media.pause();
+      return;
+    }
+
+    // Reuse the audio element started by the theme button's user gesture.
+    const source = inHero ? "/audio/madebykhua.m4a" : "/audio/loop.mp3";
+    const previous = media.getAttribute("src");
+    media.volume = inHero ? 0.32 : 0.3;
+    if (source !== previous) {
+      if (previous) soundtrackPositions.current[previous] = media.currentTime;
+      media.pause();
+      media.src = source;
+      media.currentTime = soundtrackPositions.current[source] ?? 0;
+      media.play().catch(() => {});
+    } else if (media.paused) {
+      media.play().catch(() => {});
     }
   }
 
   useEffect(() => {
     if (!choice || notFound) return;
     const selectedMedia = heroMediaRef.current;
-    const music = audioRef.current;
     const observer = new IntersectionObserver(syncPlayback);
     observer.observe(heroSectionRef.current);
+    let playbackFrame = 0;
+    const queuePlaybackSync = () => {
+      if (playbackFrame || !audioEnabledRef.current) return;
+      playbackFrame = requestAnimationFrame(() => {
+        playbackFrame = 0;
+        syncPlayback();
+      });
+    };
+    if (colorful) {
+      window.addEventListener("scroll", queuePlaybackSync, { passive: true });
+      window.addEventListener("resize", queuePlaybackSync);
+    }
     document.addEventListener("visibilitychange", syncPlayback);
     return () => {
       observer.disconnect();
+      window.removeEventListener("scroll", queuePlaybackSync);
+      window.removeEventListener("resize", queuePlaybackSync);
+      cancelAnimationFrame(playbackFrame);
       document.removeEventListener("visibilitychange", syncPlayback);
       selectedMedia?.pause();
-      music?.pause();
     };
-  }, [choice, notFound, reduced]);
+  }, [choice, colorful, notFound, reduced]);
 
   if (notFound) {
     return <NotFound onHome={goHome} />;
@@ -207,12 +232,7 @@ const App = () => {
       )}
 
       {!loading && !choice && <SoundChoice onChoose={chooseExperience} />}
-      {colorful && (
-        <>
-          <SoundEffects ref={effectsRef} />
-          <audio ref={audioRef} src="/audio/loop.mp3" preload="none" loop />
-        </>
-      )}
+      {colorful && <SoundEffects ref={effectsRef} />}
 
       <main
         ref={mainRef}

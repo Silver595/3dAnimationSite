@@ -94,18 +94,30 @@
     check(win.getComputedStyle(heading).color === (colorful ? "rgb(248, 219, 193)" : "rgb(255, 255, 255)"), "Wrong hero heading color");
 
     if (colorful) {
-      const loop = doc.querySelector('audio[src$="loop.mp3"]');
-      check(heroMedia && !heroMedia.paused && !heroMedia.muted && loop.paused, "The hero does not have exclusive audio");
+      const trackPlaying = (name) => heroMedia.currentSrc.endsWith(`/audio/${name}`)
+        && !heroMedia.paused && !heroMedia.muted && heroMedia.readyState >= 2 && heroMedia.currentTime > 0;
+      const waitForTrack = async (name) => {
+        for (let attempt = 0; attempt < 60 && !trackPlaying(name); attempt++) await tick();
+        check(trackPlaying(name), `${name} did not play`);
+      };
+      await waitForTrack("madebykhua.m4a");
       check(!audioRequests().includes("/audio/loop.mp3"), "Loop fetched while the hero is in view");
-      win.scrollTo(0, doc.querySelector("#video-frame").parentElement.offsetHeight + 40);
-      await new Promise(resolve => setTimeout(resolve, 300));
-      check(heroMedia.paused && heroMedia.muted && !loop.paused, "Loop did not take over after the hero");
+      win.scrollTo(0, heroFrame.parentElement.offsetHeight + 40);
+      await waitForTrack("loop.mp3");
+      check(doc.querySelectorAll("audio").length === 1 && doc.querySelector("audio") === heroMedia,
+        "The loop must reuse the audio player unlocked by the theme selection");
       win.scrollTo(0, 0);
-      await new Promise(resolve => setTimeout(resolve, 300));
-      check(!heroMedia.paused && !heroMedia.muted && loop.paused, "Hero did not take over again");
+      await waitForTrack("madebykhua.m4a");
+      win.scrollTo(0, heroFrame.parentElement.offsetHeight - 1);
+      await tick();
+      check(trackPlaying("madebykhua.m4a"), "Hero soundtrack switched before the hero left view");
+      win.scrollBy(0, 2);
+      await waitForTrack("loop.mp3");
+      win.scrollTo(0, 0);
+      await waitForTrack("madebykhua.m4a");
       audioToggle.click();
       await tick();
-      check(loop.paused && heroMedia.muted && audioToggle.getAttribute("aria-pressed") === "false", "Navigation toggle did not mute background audio");
+      check(heroMedia.paused && heroMedia.muted && audioToggle.getAttribute("aria-pressed") === "false", "Navigation toggle did not mute background audio");
       const source = win.AudioBufferSourceNode.prototype;
       const start = source.start;
       let hoverPlayed = false;
